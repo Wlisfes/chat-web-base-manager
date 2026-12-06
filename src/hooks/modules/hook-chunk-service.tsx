@@ -11,6 +11,8 @@ export interface ChunkBaseState<K extends string> {
     loading: boolean
     /**枚举类型**/
     types: Array<K>
+    /**通用列表**/
+    items: Array<Omix>
     /**tab默认值**/
     tabName: string
 }
@@ -28,6 +30,8 @@ export interface ChunkServiceOptions<K extends string> {
     loading?: boolean
     /**枚举类型**/
     types?: Array<K>
+    /**通用列表**/
+    items?: Array<Omix>
     /**tab默认值**/
     tabName?: string
     /**字典请求函数**/
@@ -43,6 +47,7 @@ export function useChunkService<const K extends string = never>(
     const observer = Observer<Record<string, Omix>>()
     const { state, setState } = useState<ChunkBaseState<K>>({
         types: options.types ?? [],
+        items: options.items ?? [],
         tabName: options.tabName ?? 'default',
         loading: options.loading ?? options.immediate ?? true,
         initialize: options.initialize ?? options.immediate ?? true,

@@ -9,7 +9,12 @@ export default defineComponent({
         /**系统任务静态枚举**/
         const { chunkOptions, chunkState } = useChunkService(e => Service.httpBaseSkylineDatetaskEnums(), {
             immediate: true,
-            tabName: 'TASK_SYSTEM'
+            tabName: 'TASK_SYSTEM',
+            items: [
+                { value: 'TASK_SYSTEM', label: '综合设置' },
+                { value: 'TASK_FINANCE', label: '财务中心' },
+                { value: 'TASK_CRM', label: '销售中心' }
+            ]
         })
 
         return () => (
@@ -23,13 +28,7 @@ export default defineComponent({
                     class="common-base-tabser inset-absolute inset-border flex-1 overflow-hidden"
                     v-model:value={chunkState.tabName}
                 >
-                    {(
-                        chunkOptions.value.moduleOptions ?? [
-                            { value: 'TASK_SYSTEM', label: '系统' },
-                            { value: 'TASK_FINANCE', label: '财务' },
-                            { value: 'TASK_CRM', label: 'CRM' }
-                        ]
-                    ).map((item: Omix) => (
+                    {(chunkOptions.value.moduleOptions ?? chunkState.items).map((item: Omix) => (
                         <n-tab-pane
                             name={item.value}
                             display-directive="show:lazy"
