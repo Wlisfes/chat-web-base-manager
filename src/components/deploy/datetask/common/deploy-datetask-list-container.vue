@@ -1,32 +1,36 @@
 <script lang="tsx">
-import { defineComponent } from 'vue'
+import { defineComponent, PropType } from 'vue'
 import { Document, Edit, Flash, Pause, Play } from '@vicons/carbon'
-import { useColumnService, useChunkService } from '@/hooks'
 import { fetchDialogService, fetchNotifyService } from '@/plugins'
-import { fetchDeployDatetaskCron, fetchDeployDatetaskLog } from '@/components/deploy/hooks'
+import { useColumnService } from '@/hooks'
+import * as feedback from '@/components/deploy/hooks'
 import * as Service from '@/api/instance.service'
 
 export default defineComponent({
-    name: 'DeployDatetaskSystem',
-    setup(props, ctx) {
-        /**系统任务静态枚举**/
-        const { chunkOptions, chunkState } = useChunkService(e => Service.httpBaseSkylineDatetaskEnums(), {
-            immediate: true
-        })
+    name: 'DeployDatetaskListContainer',
+    props: {
+        /**tab数据配置**/
+        node: { type: Object as PropType<Omix>, default: () => ({}) },
+        /**枚举对象**/
+        chunkOptions: { type: Object as PropType<Omix>, default: () => ({}) },
+        /**枚举对象**/
+        chunkState: { type: Object as PropType<Omix>, default: () => ({}) }
+    },
+    setup(props) {
         /**表格实例**/
         const { formRef, formState, state, instOptions, fetchRefresh } = useColumnService(
             (base, payload) => Service.httpBaseSkylineColumnDatetask({ ...payload, page: base.page, size: base.size }),
             {
-                keyName: 'chat:deploy:datetask:system',
+                keyName: 'chat:deploy:basic:datetask',
                 actions: [
-                    { title: '启用/停用', key: 'chat:deploy:datetask:system:status:update' },
-                    { title: '编辑', key: 'chat:deploy:datetask:system:update' },
-                    { title: '手动触发', key: 'chat:deploy:datetask:system:trigger' },
-                    { title: '任务日志', key: 'chat:deploy:datetask:system:logs' }
+                    { title: '启用/停用', key: 'chat:deploy:basic:datetask:status:update' },
+                    { title: '编辑', key: 'chat:deploy:basic:datetask:update' },
+                    { title: '手动触发', key: 'chat:deploy:basic:datetask:trigger' },
+                    { title: '任务日志', key: 'chat:deploy:basic:datetask:logs' }
                 ],
                 formState: {
                     /**任务所属模块**/
-                    module: undefined,
+                    module: props.node.value,
                     /**任务名称**/
                     taskName: undefined,
                     /**任务状态**/
@@ -60,7 +64,7 @@ export default defineComponent({
 
         /**查看执行日志**/
         async function fetchDatetaskLog(node: Omix) {
-            return await fetchDeployDatetaskLog({
+            return await feedback.fetchDeployDatetaskLog({
                 title: `执行日志 - ${node.taskName}`,
                 node
             })
@@ -68,10 +72,10 @@ export default defineComponent({
 
         /**修改Cron表达式**/
         async function fetchDatetaskCronUpdate(node: Omix) {
-            return await fetchDeployDatetaskCron({
+            return await feedback.fetchDeployDatetaskCron({
                 title: '修改Cron表达式',
                 node,
-                logRetentionOptions: chunkOptions.value.logRetentionOptions,
+                logRetentionOptions: props.chunkOptions.logRetentionOptions,
                 onSubmit: () => fetchRefresh()
             })
         }
@@ -132,16 +136,19 @@ export default defineComponent({
         }
 
         return () => (
-            <layout-common-container initialize={state.initialize}>
+            <common-base-element class="deploy-datetask-list-container h-full flex flex-col gap-14 overflow-hidden">
                 <common-database-search
+                    class="p-0!"
                     function-class="justify-end"
                     function={['search', 'restore', 'collapse', 'deploy', 'abstract']}
+                    square={['l-t', 'r-t']}
                     ref={formRef}
                     limit={state.limit}
-                    v-model:loading={state.loading}
                     v-model:when={state.when}
+                    v-model:loading={state.loading}
                     v-model:database={state.database}
                     v-model:formState={formState.value}
+                    v-model:initialize={state.initialize}
                     on-update:database={instOptions.fetchUpdateDatabase}
                     on-restore={instOptions.fetchRestore}
                     on-submit={instOptions.fetchRequest}
@@ -154,28 +161,19 @@ export default defineComponent({
                             on-submit={fetchRefresh}
                         ></form-base-input>
                     </common-database-search-column>
-                    <common-database-search-column prop="module" label="所属模块">
-                        <form-base-select
-                            clearable
-                            placeholder="请选择所属模块"
-                            loading={chunkState.loading}
-                            options={chunkOptions.value.moduleOptions}
-                            v-model:value={formState.value.module}
-                            on-change:value={fetchRefresh}
-                        ></form-base-select>
-                    </common-database-search-column>
                     <common-database-search-column prop="status" label="任务状态">
                         <form-base-select
                             clearable
                             placeholder="请选择任务状态"
-                            loading={chunkState.loading}
-                            options={chunkOptions.value.statusOptions}
+                            loading={props.chunkState.loading}
+                            options={props.chunkOptions.statusOptions}
                             v-model:value={formState.value.status}
                             on-change:value={fetchRefresh}
                         ></form-base-select>
                     </common-database-search-column>
                 </common-database-search>
                 <common-database-wrapper
+                    inset-class="p-0!"
                     limit={state.limit}
                     total={state.total}
                     v-model:page={state.page}
@@ -186,7 +184,7 @@ export default defineComponent({
                     on-update:page={(page: number) => fetchRefresh({ page })}
                     on-update:size={(size: number) => fetchRefresh({ page: 1, size })}
                 >
-                    <common-base-columns-template class="gap-[var(--common-limit-width)]" type="auto-fill" number={320}>
+                    <common-base-columns-template class="h-full gap-[var(--common-limit-width)]" type="auto-fill" number={320}>
                         {state.dataSource.map((item: Omix) => (
                             <n-card key={item.taskId} embedded content-class="p-12! flex flex-col gap-y-10">
                                 <div class="flex items-center justify-between gap-x-10 overflow-hidden">
@@ -194,7 +192,7 @@ export default defineComponent({
                                     <common-base-chunk
                                         bordered
                                         value={item.module}
-                                        items={chunkOptions.value.moduleOptions}
+                                        items={props.chunkOptions.moduleOptions}
                                     ></common-base-chunk>
                                 </div>
                                 <common-base-columns-wrapper vertical label="处理器标识" label-class="text-12">
@@ -208,7 +206,7 @@ export default defineComponent({
                                         <common-base-chunk
                                             mode="text"
                                             value={item.logRetention}
-                                            items={chunkOptions.value.logRetentionOptions}
+                                            items={props.chunkOptions.logRetentionOptions}
                                         ></common-base-chunk>
                                     </common-base-columns-wrapper>
                                     <common-base-columns-wrapper vertical label="更新人" label-class="text-12">
@@ -225,27 +223,19 @@ export default defineComponent({
                                     </common-base-columns-wrapper>
                                 </div>
                                 <div class="flex items-end justify-between gap-x-12 p-bs-10 overflow-hidden">
-                                    <common-base-chunk value={item.status} items={chunkOptions.value.statusOptions}></common-base-chunk>
+                                    <common-base-chunk value={item.status} items={props.chunkOptions.statusOptions}></common-base-chunk>
                                     <common-base-element abstract class="flex items-center gap-x-12 overflow-hidden">
                                         <common-base-authorize key-name={state.actions[0].key}>
                                             {item.status === 'enable' ? (
                                                 <common-base-button
                                                     class="p-inline-6"
-                                                    title="停用任务"
-                                                    type="warning"
-                                                    secondary
-                                                    icon-size={20}
-                                                    icon={Pause}
+                                                    {...{ secondary: true, type: 'warning', title: '停用任务', iconSize: 20, icon: Pause }}
                                                     onClick={() => fetchDatetaskStatusToggle(item)}
                                                 ></common-base-button>
                                             ) : (
                                                 <common-base-button
                                                     class="p-inline-6"
-                                                    title="启用任务"
-                                                    type="success"
-                                                    secondary
-                                                    icon-size={20}
-                                                    icon={Play}
+                                                    {...{ secondary: true, type: 'success', title: '启用任务', iconSize: 20, icon: Play }}
                                                     onClick={() => fetchDatetaskStatusToggle(item)}
                                                 ></common-base-button>
                                             )}
@@ -253,33 +243,21 @@ export default defineComponent({
                                         <common-base-authorize key-name={state.actions[1].key}>
                                             <common-base-button
                                                 class="p-inline-6"
-                                                title="修改定时规则"
-                                                type="primary"
-                                                secondary
-                                                icon-size={20}
-                                                icon={Edit}
+                                                {...{ secondary: true, type: 'primary', title: '修改定时规则', iconSize: 20, icon: Edit }}
                                                 onClick={() => fetchDatetaskCronUpdate(item)}
                                             ></common-base-button>
                                         </common-base-authorize>
                                         <common-base-authorize key-name={state.actions[2].key}>
                                             <common-base-button
                                                 class="p-inline-6"
-                                                title="手动触发"
-                                                type="info"
-                                                secondary
-                                                icon-size={20}
-                                                icon={Flash}
+                                                {...{ secondary: true, type: 'info', title: '手动触发', iconSize: 20, icon: Flash }}
                                                 onClick={() => fetchDatetaskTrigger(item)}
                                             ></common-base-button>
                                         </common-base-authorize>
                                         <common-base-authorize key-name={state.actions[3].key}>
                                             <common-base-button
                                                 class="p-inline-6"
-                                                title="查看日志"
-                                                type="info"
-                                                secondary
-                                                icon-size={20}
-                                                icon={Document}
+                                                {...{ secondary: true, type: 'info', title: '查看日志', iconSize: 20, icon: Document }}
                                                 onClick={() => fetchDatetaskLog(item)}
                                             ></common-base-button>
                                         </common-base-authorize>
@@ -289,7 +267,7 @@ export default defineComponent({
                         ))}
                     </common-base-columns-template>
                 </common-database-wrapper>
-            </layout-common-container>
+            </common-base-element>
         )
     }
 })

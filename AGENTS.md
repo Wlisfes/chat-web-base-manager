@@ -77,7 +77,7 @@
 - Controller 的 `GET` 只接收 `@Query()` DTO，`POST` 只接收 `@Body()` DTO；局部变量使用 `query`、`body` 或 `input` 等能够准确表达来源的名称，无请求 DTO 的接口不制造空 DTO。每个接口都必须使用 `ApiServiceDecorator` 完整声明请求来源、请求 DTO、响应 DTO、数组标识和中文说明。
 - Service 负责业务编排和事务边界，公开接口方法必须添加简洁中文职责注释并显式声明 `Promise<...>` 返回类型；入参优先接收完整 DTO，不得要求 Controller 拆字段或做协议转换。DTO 在 Service 中统一使用 `import * as XxxDto` 归组引用。
 - 分页查询统一返回 `PageResult<Entity>`，使用 `DataBaseService.builder` 构造 QueryBuilder，别名统一为 `t`；筛选、排序、分页和 `getManyAndCount` 应在同一 builder 回调内清晰完成。禁止在业务模块重复封装 QueryBuilder 或创建无意义 Repository Adapter。
-- 可复用的实体查找、存在性校验、唯一性校验、树校验、锁表等工具逻辑放入同模块 `<module>.utils.service.ts`，使用 `@Injectable()` 并由 Module 注册注入；主 Service 只保留用例编排。不得把仅调用一次且没有复用价值的简单业务步骤机械拆成工具类。
+- 实体查找、存在性校验、唯一性校验、归属校验、身份解析、树校验、锁表等工具方法必须放入同模块 `<module>.utils.service.ts`（例如 `template.service.ts` 的 `resolveCustomerKeyId`、`assertCustomerApp`、`assertCustomerTemplate` 对应 `template.utils.service.ts`），使用 `@Injectable()` 并由 Module 注册注入；主 Service 只保留用例编排，不得把这类工具方法留成 Service 的 `private` 方法。不得把仅调用一次且没有复用价值的简单业务步骤机械拆成工具类。
 - 多步写操作、唯一性检查、层级结构调整和关联关系替换必须由 Service 明确建立事务；需要并发保护时通过 Utils Service 锁定相关数据，再执行校验和写入。
 - 普通业务入参中可选字段的空值判断统一使用 `class-validator` 的 `isEmpty`、`isNotEmpty`；禁止编写 `input.xxx !== undefined && ...` 或用隐式 truthy/falsy 代替该类入参判空。只有必须区分“字段未传”和“显式传入 null”的三态更新字段可以直接判断 `undefined`，且必须保留该语义说明；实体查询结果、基础设施配置解析、布尔值判断、枚举比较和两个已确认非空值之间的相等性比较不受此限制。
 - DTO 必须放在模块 `dto/` 目录，优先通过 `PickType`、`PartialType`、`IntersectionType` 复用 `chat-web-base-schema` DTO；分页 DTO 继承公共 `PageDto`。字段必须具备 Swagger 示例/说明、必要的类型转换和中文校验消息。
@@ -113,6 +113,7 @@
 - 每个 HTTP 服务提供 Swagger；公开路由、环境变量和部署方式必须同步更新 README。
 - Docker 容器使用非 root 用户；所有业务服务归属同一个 `chat-web-service` Compose 项目并接入 `chat-web-infrastructure` 外部网络。
 - 各服务由独立 Compose 文件部署时禁止使用 `--remove-orphans`，避免部署一个服务时删除同组的其他微服务。
+- 服务部署完成后，必须把部署结果推送到已接入的微信机器人：仓库名、版本号、流水线结果和失败原因。推送走当前 DSH Host 的主动投递接口 `POST http://127.0.0.1:<Host端口>/api/dsh-im/delivery/messages`，请求体为 `{ botId, targetId, text }`。端口以 Host 启动时显示的地址为准，当前为 `54302`，不要使用已失效的 `57372`。调用参数固定为 `botId` `wx_50e70c12ef3b276b79c5cbfb`、`targetId` `tgt_510631a97058c782`，对应 `C:\Users\admin\.dsh\integrations\dsh-weixin\workspaces.json` 中已保存的投递目标。机器人离线或接口不可达时在会话中说明，不得因此判定部署失败，也不得把凭据、Token 或密钥写进推送内容。
 
 ## 代码验证与分支规则
 
@@ -120,6 +121,7 @@
 - 远程仓库只保留 `main`、`developer` 两个长期分支；需求开发使用的临时分支必须先合并到 `developer`，发布时同步合并到 `main`，两边合并并验证通过后立即删除临时分支（远程和本地），不得保留其他长期或已完成分支。
 - 单个小功能、样式调整或普通缺陷修复完成后，只提交并推送到 `developer`，不得立即合并 `main` 或触发构建部署流水线；应累计一批已完成且验证通过的改动后统一发布。只有用户明确要求发布/部署，或确属需要立即上线的紧急修复时，才允许单独合并 `main` 并触发流水线。
 - 至少执行格式检查、TypeScript 类型检查和 Nest 构建。
+- Agent 为验证自行启动的本地服务、watch 进程、临时容器或端口监听，验证结束后必须立即关闭，并确认端口不再监听；不得留给用户手动清理，也不得因此重启或停止用户原本正在运行的进程。
 - 涉及代理、数据库、服务发现或部署时，必须增加对应的运行级验证。
 - 修改公共工程规约时，同步检查所有现有微服务，避免只修新项目而留下配置分叉。
 
@@ -153,6 +155,19 @@
 - 面向用户的提示、校验、接口文档和维护错误信息使用中文，代码标识符使用英文。
 - `.env.example` 只列出启动所需参数和明确占位符；真实密钥、Token、私钥和生产 `.env` 不得提交。
 - 涉及接口、代理或部署的改动必须完成对应运行级验证；每次改动至少执行格式检查、TypeScript 类型检查和前端构建。
+
+### 页面样式
+
+- 能用 UnoCSS 原子类表达的样式必须使用原子类，写在模板 `class` 上。
+- 禁止为间距、布局、字号、颜色、圆角、边框等原子类已能表达的样式再写 scoped CSS、全局 CSS 或等价内联 style。
+- 只有原子类无法表达的部分才允许写 scoped CSS，例如复杂伪元素、关键帧动画、第三方组件深层选择器。能用真实元素替代伪元素的，优先用原子类。
+- 多处重复的原子类组合写入 `uno.config.ts` 的 shortcuts，不要复制大段自定义样式。
+
+### 组件与主题
+
+- 能使用项目通用组件或 Naive UI 组件时必须优先使用，禁止用原生标签和自定义样式重复实现按钮、标签、卡片、输入框、进度条、代码块等已有组件。
+- 颜色、边框、背景和文字层级必须走 Naive UI 现有主题变量或组件的 type、depth，禁止写死只适用于亮色或暗色的色值。
+- 页面必须同时兼容亮色和暗黑模式。切换主题后，背景、文字、边框和状态色都要跟随主题，不得出现对比度失效。
 
 ### 部署变更记录
 

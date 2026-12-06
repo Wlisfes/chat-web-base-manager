@@ -32,16 +32,23 @@ export default defineComponent({
         const indeterminate = computed(() => {
             return state.columns.every(item => item.check) ? false : state.columns.some(item => item.check)
         })
+        /**从列配置或未挂载的插槽 vnode 提取字段；插槽 vnode 的 component 在父渲染阶段仍是 null**/
+        function fetchColumnMeta(item: Omix) {
+            const nodeProps = item?.props ?? {}
+            const disabled = Boolean(item?.disabled ?? nodeProps.disabled)
+            const prop = item?.prop ?? nodeProps.prop
+            return {
+                uid: item?.uid ?? item?.component?.uid ?? prop ?? item?.key,
+                prop,
+                label: item?.label ?? nodeProps.label,
+                disabled,
+                check: disabled ? true : (item?.check ?? nodeProps.check ?? true)
+            }
+        }
         /**初始化**/
         onBeforeMount(fetchInitialize)
         async function fetchInitialize() {
-            const allColumns = (props.columns ?? []).map(item => ({
-                uid: item.uid ?? item.component.uid,
-                prop: item.prop ?? item.props.prop,
-                label: item.label ?? item.props.label,
-                disabled: item.disabled ?? item.props.disabled ?? false,
-                check: (item.disabled ?? item.props.disabled) ? true : (item.check ?? item.props.check ?? true)
-            }))
+            const allColumns = (props.columns ?? []).filter(Boolean).map(fetchColumnMeta).filter(item => item.prop)
             let columns: Array<Omix> = []
             if (database.value.length > 0) {
                 /**保留已有排序顺序并合并新字段**/
