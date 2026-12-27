@@ -106,11 +106,9 @@ export default defineComponent({
         const tableWidth = computed(() => Math.floor(tableSize.width.value))
         /**表头配置**/
         const faseColumns = computed(() => {
-            return fetchColumnFlexWidth(
-                fetchBaseColumns(fetchColumnsCustomize(props.columns))
-                    .filter(item => item.disabled || (item.check ?? true))
-                    .map(fetchColumnRender)
-            )
+            const bases = fetchBaseColumns(fetchColumnsCustomize(props.columns))
+            const items = bases.filter(item => item.disabled || (item.check ?? true)).map(fetchColumnSlotsRender)
+            return fetchColumnFlexWidth(items)
         })
         /**最小滚动宽度**/
         const width = computed(() => {
@@ -180,7 +178,7 @@ export default defineComponent({
             return columns
         }
         /**绑定自定义列并配置原生轻量省略渲染**/
-        function fetchColumnRender(base: Omix<DataTableColumn>) {
+        function fetchColumnSlotsRender(base: Omix<DataTableColumn>) {
             const key = String(base.key ?? '')
             // 展开列、选择列由 naive-ui 渲染固定 40px，未声明宽度时补齐，避免弹性列宽计算漏算 40px 后出现横向溢出
             if (['selection', 'expand'].includes(String(base.type ?? '')) && isEmpty(base.width)) {
